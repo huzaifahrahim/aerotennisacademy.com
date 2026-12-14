@@ -48,6 +48,14 @@ export async function POST(req: NextRequest) {
   const isTrial = s.kind === "group" && s.classId === "trial";
   const q = quote({ perSession: per, players: nPlayers, sessions: isTrial ? 1 : sessions, rackets, promo: s.promo, instalments });
 
+  // A promo code can be used once per account (paid orders, or a checkout started in the last 30 minutes)
+  if (q.promo) {
+    const recent = new Date(Date.now() - 30 * 60_000).toISOString();
+    const { data: used } = await db.from("orders").select("id").eq("user_id", user.id).not("promo_code", "is", null)
+      .or(`status.in.(paid,partly_paid),and(status.eq.pending,created_at.gt."${recent}")`).limit(1);
+    if (used?.length) return fail(`You have already used promo code ${q.promo}. It can be used once per account.`);
+  }
+
   await db.from("profiles").upsert({ id: user.id, full_name: fullName, phone });
 
   const { data: order, error: oErr } = await db.from("orders").insert({

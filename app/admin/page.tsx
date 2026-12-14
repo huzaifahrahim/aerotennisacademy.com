@@ -3,7 +3,9 @@ import { admin, currentUser, isAdmin } from "@/lib/supabase/server";
 import { catalog, LOCATIONS } from "@/lib/catalog";
 import { rm } from "@/lib/pricing";
 import { fmtDay, fmtTime } from "@/lib/format";
-import { addSlots, deleteSlot, setBooking } from "./actions";
+import { addSlots, deleteSlot, setBooking, setSlotCoach } from "./actions";
+import { roles } from "@/lib/roles";
+import PortalNav from "@/components/PortalNav";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin | Aero Tennis Academy" };
@@ -12,6 +14,7 @@ export default async function AdminPage() {
   const user = await currentUser();
   if (!user) redirect("/login?next=/admin");
   if (!(await isAdmin(user.id))) redirect("/account");
+  const r = await roles(user.id);
   const db = admin();
   const { coaches, classes } = await catalog();
   const from = new Date(Date.now() - 2 * 86400_000).toISOString();
@@ -29,6 +32,7 @@ export default async function AdminPage() {
   return (
     <main className="band page"><div className="wrap">
       <h2>Admin</h2>
+      <PortalNav r={r} at="admin" />
 
       <h3 style={{ marginTop: 24 }}>Open new slots</h3>
       <form action={addSlots} className="card">
@@ -45,6 +49,8 @@ export default async function AdminPage() {
           <div><label className="f" htmlFor="location">Location</label>
             <input className="in" id="location" name="location" list="locs" defaultValue={LOCATIONS[0].name} required />
             <datalist id="locs">{LOCATIONS.map((l) => <option key={l.name} value={l.name} />)}</datalist></div>
+          <div><label className="f" htmlFor="groupCoach">Coach running it (group only)</label>
+            <select className="in" id="groupCoach" name="groupCoach" defaultValue=""><option value="">Not set yet</option>{coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div><label className="f" htmlFor="capacity">Players (group only)</label><input className="in" type="number" id="capacity" name="capacity" defaultValue={6} min={1} max={30} /></div>
           <div><label className="f" htmlFor="weeks">Repeat weekly for</label>
             <select className="in" id="weeks" name="weeks" defaultValue="1">{[1, 2, 4, 8, 12].map((n) => <option key={n} value={n}>{n === 1 ? "Just this date" : `${n} weeks`}</option>)}</select></div>
@@ -60,7 +66,10 @@ export default async function AdminPage() {
           const bs = (bookings ?? []).filter((b) => b.slot_id === s.id);
           return <tr key={s.id}>
             <td>{fmtDay(s.starts_at)}<br /><span className="small">{fmtTime(s.starts_at)} · {s.duration_min} min</span></td>
-            <td>{nameOf(s)}</td><td>{s.location}</td><td>{s.taken}/{s.capacity}</td>
+            <td>{nameOf(s)}{s.kind === "group" && <form action={setSlotCoach} className="row" style={{ gap: 6, marginTop: 4 }}>
+              <input type="hidden" name="id" value={s.id} />
+              <select className="in" name="coach" defaultValue={s.coach_id ?? ""} style={{ padding: "4px 8px", width: "auto" }}><option value="">No coach</option>{coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+              <button className="linkbtn">Set</button></form>}</td><td>{s.location}</td><td>{s.taken}/{s.capacity}</td>
             <td>{bs.map((b) => <div key={b.id} className="row" style={{ gap: 6 }}>
               <span>{who(b.user_id)?.full_name || "Customer"} <span className="small">{who(b.user_id)?.phone} · {b.status}</span></span>
               {b.status === "booked" && <form action={setBooking}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="action" value="attended" /><button className="linkbtn">Attended</button></form>}

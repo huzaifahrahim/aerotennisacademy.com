@@ -1,0 +1,71 @@
+import Link from "next/link";
+import { admin } from "@/lib/supabase/server";
+import { allowedSessions } from "@/lib/orders";
+import { catalog } from "@/lib/catalog";
+import { rm, SESSION_TYPES } from "@/lib/pricing";
+import { fmtDay, fmtTime } from "@/lib/format";
+import AccountActions from "./AccountActions";
+
+type Order = { id: string; kind: string; coach_id: string | null; class_id: string | null; session_type: string | null; pax: number; level: string | null; sessions: number; status: string; instalments: number; total: number; promo_code: string | null };
+type B = { id: string; order_id: string; status: string; slots: { starts_at: string; location: string } | null };
+
+/** A student's sessions and packages. `own` shows the buttons a student uses on their own account. */
+export default async function StudentOverview({ userId, own }: { userId: string; own: boolean }) {
+  const db = admin();
+  const { coaches, classes } = await catalog();
+  const [{ data: orders }, { data: bookings }] = await Promise.all([
+    db.from("orders").select("*").eq("user_id", userId).neq("status", "cancelled").order("created_at", { ascending: false }),
+    db.from("bookings").select("id, order_id, status, slots(starts_at, location)").eq("user_id", userId).neq("status", "cancelled"),
+  ]);
+  const list = (bookings ?? []) as unknown as B[];
+  const now = Date.now();
+  const upcoming = list.filter((b) => b.slots && new Date(b.slots.starts_at).getTime() > now)
+    .sort((a, b) => a.slots!.starts_at.localeCompare(b.slots!.starts_at));
+  const past = list.filter((b) => b.slots && new Date(b.slots.starts_at).getTime() <= now)
+    .sort((a, b) => b.slots!.starts_at.localeCompare(a.slots!.starts_at)).slice(0, 12);
+  const label = (o: Order) =>
+    o.kind === "private"
+      ? `${SESSION_TYPES.find((t) => t.id === o.session_type)?.name ?? "Private"}${o.session_type === "gp" ? ` (${o.pax})` : ""} with ${coaches.find((c) => c.id === o.coach_id)?.name ?? "coach"}`
+      : `${classes.find((c) => c.id === o.class_id)?.name ?? "Group"}${o.level ? `, ${o.level}` : ""}`;
+  const os = (orders ?? []) as Order[];
+
+  return <>
+    <h3 style={{ marginTop: 28 }}>Upcoming sessions</h3>
+    {upcoming.length === 0 ? <p className="mute">No upcoming sessions.{own && <> <Link href="/book" style={{ color: "var(--lime)" }}>Book one</Link></>}</p> :
+      <div className="grid">{upcoming.map((b) => {
+        const o = os.find((x) => x.id === b.order_id);
+        return <div className="card" key={b.id}>
+          <b style={{ fontFamily: "Archivo", fontSize: 20 }}>{fmtDay(b.slots!.starts_at)}, {fmtTime(b.slots!.starts_at)}</b>
+          <p className="mute" style={{ margin: "4px 0 0" }}>{o ? label(o) : ""}<br />{b.slots!.location}{b.status === "held" ? " · awaiting payment" : ""}</p>
+          {own && b.status === "booked" && <AccountActions kind="cancel" id={b.id} />}
+        </div>;
+      })}</div>}
+
+    <h3 style={{ marginTop: 36 }}>{own ? "My packages" : "Packages"}</h3>
+    {os.length === 0 ? <p className="mute">Nothing yet.</p> :
+      <div className="grid">{os.map((o) => {
+        const used = list.filter((b) => b.order_id === o.id).length;
+        const allowed = allowedSessions(o);
+        const left = o.sessions - used;
+        return <div className="card" key={o.id}>
+          <span className="tag">{o.sessions === 12 ? "12-session package" : "Single session"}</span>
+          <h3>{label(o)}</h3>
+          <div className="between"><span className="small">Sessions used</span><b>{used} / {o.sessions}</b></div>
+          <div className="meter"><i style={{ width: `${(used / o.sessions) * 100}%` }} /></div>
+          <p className="small">Total {rm(o.total)}{o.promo_code ? ` (promo ${o.promo_code})` : ""} · {o.status === "paid" ? "Paid" : o.status === "partly_paid" ? "1 of 2 instalments paid" : "Awaiting payment"}</p>
+          {own && <div className="row">
+            {left > 0 && used < allowed && <Link className="btn" href={`/account/book/${o.id}`}>Book next session</Link>}
+            {o.status === "partly_paid" && <AccountActions kind="instalment" id={o.id} />}
+          </div>}
+        </div>;
+      })}</div>}
+
+    {past.length > 0 && <>
+      <h3 style={{ marginTop: 36 }}>Past sessions</h3>
+      <div className="scroll"><table className="tbl"><tbody>{past.map((b) => {
+        const o = os.find((x) => x.id === b.order_id);
+        return <tr key={b.id}><td>{fmtDay(b.slots!.starts_at)}, {fmtTime(b.slots!.starts_at)}</td><td>{o ? label(o) : ""}</td><td>{b.slots!.location}</td><td>{b.status}</td></tr>;
+      })}</tbody></table></div>
+    </>}
+  </>;
+}

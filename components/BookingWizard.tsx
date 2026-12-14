@@ -194,7 +194,7 @@ export default function BookingWizard(props: {
       </div>
       <label className="f" htmlFor="promo">Promo code</label>
       <div className="promo">
-        <input id="promo" placeholder="AERO" value={promoInput} onChange={(e) => setPromoInput(e.target.value)} />
+        <input id="promo" placeholder="If you have one" value={promoInput} onChange={(e) => setPromoInput(e.target.value)} />
         <button className="btn alt" type="button" onClick={() => set({ promo: promoInput.toUpperCase().replace(/[^A-Z0-9]/g, "") })}>Apply</button>
         <span className="small">{S.promo ? (PROMOS[S.promo] ? "Code applied: 10% off sessions" : "Code not valid") : ""}</span>
       </div>

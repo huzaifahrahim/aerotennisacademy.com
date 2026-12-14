@@ -20,6 +20,7 @@ export async function addSlots(form: FormData) {
   const date = String(form.get("date") || "");
   const time = String(form.get("time") || "");
   const end = String(form.get("end") || "");
+  const groupCoach = String(form.get("groupCoach") || "");
   const location = String(form.get("location") || "").trim().slice(0, 80);
   let duration = Math.max(30, Math.min(240, Number(form.get("duration")) || 60));
   const capacity = Math.max(1, Math.min(30, Number(form.get("capacity")) || 1));
@@ -41,7 +42,7 @@ export async function addSlots(form: FormData) {
   for (let w = 0; w < weeks; w++) {
     for (let n = 0; n < count; n++) {
       rows.push({
-        kind, coach_id: kind === "private" ? ref : null, class_id: kind === "group" ? ref : null,
+        kind, coach_id: kind === "private" ? ref : groupCoach || null, class_id: kind === "group" ? ref : null,
         starts_at: new Date(first + w * 7 * 86400_000 + n * step).toISOString(),
         duration_min: duration, location, capacity: kind === "private" ? 1 : capacity,
       });
@@ -68,4 +69,38 @@ export async function setBooking(form: FormData) {
   if (action === "cancel") await db.rpc("release_booking", { p_booking: id });
   if (action === "attended") await db.from("bookings").update({ status: "attended" }).eq("id", id).eq("status", "booked");
   revalidatePath("/admin");
+}
+
+/** Assigns (or clears) the coach running a group slot, so it shows in that coach's portal. */
+export async function setSlotCoach(form: FormData) {
+  await guard();
+  const id = form.get("id");
+  const coach = String(form.get("coach") || "");
+  if (!isUuid(id)) return;
+  await admin().from("slots").update({ coach_id: coach || null }).eq("id", id).eq("kind", "group");
+  revalidatePath("/admin");
+}
+
+/** Owner/admin: give a login the admin portal and/or link it to a coach. */
+export async function setRoles(form: FormData) {
+  const user = await currentUser();
+  if (!user || !(await isAdmin(user.id))) throw new Error("Not allowed");
+  const id = form.get("id");
+  if (!isUuid(id)) return;
+  const coach = String(form.get("coach") || "");
+  // You cannot remove your own admin access by accident
+  const makeAdmin = id === user.id ? true : form.get("admin") === "on";
+  await admin().from("profiles").update({ is_admin: makeAdmin, coach_id: coach || null }).eq("id", id);
+  revalidatePath(`/admin/students/${id}`);
+  revalidatePath("/admin/students");
+}
+
+/** Owner/admin: set a new password for a student (e.g. when they forget it), then tell them on WhatsApp. */
+export async function setPassword(form: FormData) {
+  await guard();
+  const id = form.get("id");
+  const password = String(form.get("password") || "");
+  if (!isUuid(id) || password.length < 8) return;
+  await admin().auth.admin.updateUserById(id, { password });
+  revalidatePath(`/admin/students/${id}`);
 }

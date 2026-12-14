@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { catalog, LOCATIONS, WHATSAPP, WHATSAPP_DISPLAY } from "@/lib/catalog";
+import { catalog, COACH_PHOTOS, LOCATIONS, WHATSAPP, WHATSAPP_DISPLAY } from "@/lib/catalog";
 import { rm } from "@/lib/pricing";
 
 export const revalidate = 300;
@@ -62,14 +62,14 @@ export default async function Home() {
             <Link className="btn" href="/book?type=group">Join a group</Link>
           </div>
         </div>
-        <p className="small" style={{ marginTop: 20 }}>12-session package: RM5 off every session, payable in 2 instalments. Racket rental RM10 per racket. Promo code AERO gives 10% off sessions.</p>
+        <p className="small" style={{ marginTop: 20 }}>12-session package: RM5 off every session, payable in 2 instalments. Racket rental RM10 per racket.</p>
       </div></section>
 
       <section className="band" id="coaches" style={{ paddingTop: 0 }}><div className="wrap">
         <div className="sec-head"><h2>Meet the coaches</h2><p className="mute">Pick the coach that fits your goals. Rates are for a 1-to-1 hour.</p></div>
         <div className="coaches">{coaches.map((c) => (
           <div className="card coach" key={c.id}>
-            <div className="ph"><span>{c.name.split(" ").pop()?.[0]}</span><em>Photo coming soon</em></div>
+            <div className="ph">{COACH_PHOTOS[c.id] ? <img src={COACH_PHOTOS[c.id]} alt={c.name} loading="lazy" /> : <><span>{c.name.split(" ").pop()?.[0]}</span><em>Photo coming soon</em></>}</div>
             <div className="rank">{c.title}</div>
             <h3 style={{ font: "800 italic 28px Archivo,sans-serif", margin: "4px 0 0" }}>{c.name}</h3>
             <div className="from"><span><span className="small">1-to-1 from</span><br /><b>{rm(c.price_personal)}</b></span>
@@ -107,7 +107,6 @@ export default async function Home() {
         <h2>Contact us</h2>
         <div className="grid">
           <div className="card"><h3>WhatsApp</h3><p className="mute">{WHATSAPP_DISPLAY}</p><a className="btn" href={`https://wa.me/${WHATSAPP}`}>Chat on WhatsApp</a></div>
-          <div className="card"><h3>Promo code</h3><p className="mute">Use <b style={{ color: "var(--lime)" }}>AERO</b> at checkout for 10% off your sessions.</p></div>
           <div className="card"><h3>Trial slots</h3><p className="mute">RM55 per person, 1 hour, max 4 players. Limited slots, opened from time to time.</p></div>
         </div>
       </div></section>

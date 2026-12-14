@@ -39,12 +39,12 @@ export default function LoginForm() {
         <form onSubmit={send}>
           <label className="f" htmlFor="email">Email</label>
           <input className="in" id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="btn" style={{ marginTop: 18, width: "100%" }} disabled={busy}>{busy ? "Sending…" : "Send me a code"}</button>
+          <button className="btn" style={{ marginTop: 18, width: "100%" }} disabled={busy}>{busy ? "Sending…" : "Email me a login link"}</button>
         </form>
       ) : (
         <form onSubmit={verify}>
-          <div className="note">We sent a code to <b>{email}</b>. Check your inbox (and spam). You can also tap the link in the email.</div>
-          <label className="f" htmlFor="code">6-digit code</label>
+          <div className="note">We sent a login email to <b>{email}</b>. Open it on this phone or computer and tap the link. Check spam if you cannot find it.</div>
+          <label className="f" htmlFor="code">Got a 6-digit code instead? Enter it here</label>
           <input className="in" id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} required value={code} onChange={(e) => setCode(e.target.value)} />
           <button className="btn" style={{ marginTop: 18, width: "100%" }} disabled={busy}>{busy ? "Checking…" : "Log in"}</button>
           <button type="button" className="linkbtn" onClick={() => { setSent(false); setCode(""); }}>Use a different email</button>

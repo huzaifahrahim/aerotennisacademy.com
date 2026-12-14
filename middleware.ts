@@ -20,5 +20,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|logo.png|coaches/|api/toyyibpay).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|logo.png|coaches/|apple-touch-icon.png|icon-192.png|icon-512.png|manifest.webmanifest|api/toyyibpay).*)"],
 };

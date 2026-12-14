@@ -9,7 +9,8 @@ export const metadata: Metadata = {
   title: "Aero Tennis Academy",
   description: "Play tennis with correct technique. Private and group tennis coaching for adults and kids at Universiti Malaya, PKNS Kelana Jaya and partner condos.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://aerotennisacademy.com"),
-  icons: { icon: "/logo.png" },
+  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  appleWebApp: { title: "Aero Tennis", capable: true, statusBarStyle: "black-translucent" },
   openGraph: { title: "Aero Tennis Academy", description: "Play tennis with correct technique.", images: ["/logo.png"] },
 };
 export const viewport: Viewport = { themeColor: "#06170f", width: "device-width", initialScale: 1 };

@@ -21,10 +21,15 @@ export async function addSlots(form: FormData) {
   const time = String(form.get("time") || "");
   const end = String(form.get("end") || "");
   const location = String(form.get("location") || "").trim().slice(0, 80);
-  const duration = Math.max(30, Math.min(240, Number(form.get("duration")) || 60));
+  let duration = Math.max(30, Math.min(240, Number(form.get("duration")) || 60));
   const capacity = Math.max(1, Math.min(30, Number(form.get("capacity")) || 1));
   const weeks = Math.max(1, Math.min(12, Number(form.get("weeks")) || 1));
   if (!["private", "group"].includes(kind) || !ref || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time) || !location) return;
+  if (kind === "group") {
+    // Group classes always use their own length (outdoor/indoor 120 min, kids/trial 60 min).
+    const { data: cls } = await admin().from("group_classes").select("duration_min").eq("id", ref).maybeSingle();
+    if (cls?.duration_min) duration = cls.duration_min;
+  }
   const first = new Date(`${date}T${time}:00+08:00`).getTime();
   const step = duration * 60_000;
   let count = 1;

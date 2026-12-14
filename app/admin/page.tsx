@@ -41,7 +41,7 @@ export default async function AdminPage() {
           <div><label className="f" htmlFor="date">Date</label><input className="in" type="date" id="date" name="date" min={today} required /></div>
           <div><label className="f" htmlFor="time">Start time</label><input className="in" type="time" id="time" name="time" required /></div>
           <div><label className="f" htmlFor="end">End time (optional)</label><input className="in" type="time" id="end" name="end" /></div>
-          <div><label className="f" htmlFor="duration">Minutes per slot</label><input className="in" type="number" id="duration" name="duration" defaultValue={60} min={30} max={240} step={15} /></div>
+          <div><label className="f" htmlFor="duration">Minutes per slot (private)</label><input className="in" type="number" id="duration" name="duration" defaultValue={60} min={30} max={240} step={15} /></div>
           <div><label className="f" htmlFor="location">Location</label>
             <input className="in" id="location" name="location" list="locs" defaultValue={LOCATIONS[0].name} required />
             <datalist id="locs">{LOCATIONS.map((l) => <option key={l.name} value={l.name} />)}</datalist></div>
@@ -50,7 +50,7 @@ export default async function AdminPage() {
             <select className="in" id="weeks" name="weeks" defaultValue="1">{[1, 2, 4, 8, 12].map((n) => <option key={n} value={n}>{n === 1 ? "Just this date" : `${n} weeks`}</option>)}</select></div>
         </div>
         <button className="btn" style={{ marginTop: 18 }}>Add slots</button>
-        <p className="small" style={{ marginTop: 10 }}>Tip: set an end time to split the window into back-to-back slots, e.g. 7:00 AM to 10:00 AM at 60 minutes opens 7, 8 and 9 AM. Leave it empty for one slot. Group outdoor and indoor are 120 minutes. Private slots always hold 1 booking.</p>
+        <p className="small" style={{ marginTop: 10 }}>Tip: set an end time to split the window into back-to-back slots, e.g. 7:00 AM to 10:00 AM at 60 minutes opens 7, 8 and 9 AM. Leave it empty for one slot. Group classes set their own length automatically: outdoor and indoor 2 hours, kids and trial 1 hour. Private slots always hold 1 booking.</p>
       </form>
 
       <h3 style={{ marginTop: 36 }}>Schedule</h3>

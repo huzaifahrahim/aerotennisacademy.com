@@ -11,7 +11,25 @@ type Order = { id: string; kind: string; coach_id: string | null; class_id: stri
 type B = { id: string; order_id: string; status: string; slots: { starts_at: string; location: string } | null };
 
 /** A student's sessions and packages. `own` shows the buttons a student uses on their own account. */
-export default async function StudentOverview({ userId, own, adminView = false }: { userId: string; own: boolean; adminView?: boolean }) {
+export type Tab = "sessions" | "packages" | "history" | "all";
+
+/** Counts for the summary row on the account page. */
+export async function studentSummary(userId: string) {
+  const db = admin();
+  const [{ data: orders }, { data: bookings }] = await Promise.all([
+    db.from("orders").select("id, sessions, status").eq("user_id", userId).in("status", ["paid", "partly_paid", "pending"]),
+    db.from("bookings").select("order_id, status, slots(starts_at)").eq("user_id", userId).neq("status", "cancelled"),
+  ]);
+  const bs = (bookings ?? []) as unknown as { order_id: string; slots: { starts_at: string } | null }[];
+  const upcoming = bs.filter((b) => b.slots && new Date(b.slots.starts_at).getTime() > Date.now()).length;
+  const live = (orders ?? []).filter((o) => o.status !== "pending");
+  const left = live.reduce((a, o) => a + Math.max(0, o.sessions - bs.filter((b) => b.order_id === o.id).length), 0);
+  const bal = await balances((orders ?? []).filter((o) => o.status === "partly_paid" || (o.status === "pending" && bs.some((b) => b.order_id === o.id))).map((o) => o.id));
+  const owed = [...bal.values()].reduce((a, b) => a + b.due, 0);
+  return { upcoming, left, owed };
+}
+
+export default async function StudentOverview({ userId, own, adminView = false, tab = "all" }: { userId: string; own: boolean; adminView?: boolean; tab?: Tab }) {
   const db = admin();
   const { coaches, classes } = await catalog();
   const [{ data: orders }, { data: bookings }] = await Promise.all([
@@ -23,7 +41,7 @@ export default async function StudentOverview({ userId, own, adminView = false }
   const upcoming = list.filter((b) => b.slots && new Date(b.slots.starts_at).getTime() > now)
     .sort((a, b) => a.slots!.starts_at.localeCompare(b.slots!.starts_at));
   const past = list.filter((b) => b.slots && new Date(b.slots.starts_at).getTime() <= now)
-    .sort((a, b) => b.slots!.starts_at.localeCompare(a.slots!.starts_at)).slice(0, 12);
+    .sort((a, b) => b.slots!.starts_at.localeCompare(a.slots!.starts_at)).slice(0, tab === "history" ? 100 : 12);
   const label = (o: Order) =>
     o.kind === "private"
       ? `${SESSION_TYPES.find((t) => t.id === o.session_type)?.name ?? "Private"}${o.session_type === "gp" ? ` (${o.pax})` : ""} with ${coaches.find((c) => c.id === o.coach_id)?.name ?? "coach"}`
@@ -33,9 +51,10 @@ export default async function StudentOverview({ userId, own, adminView = false }
   // Owed: 2nd instalments, plus unpaid orders that hold a session (not abandoned checkouts)
   const owed = os.filter((o) => o.status === "partly_paid" || (o.status === "pending" && list.some((b) => b.order_id === o.id))).reduce((a, o) => a + (bal.get(o.id)?.due ?? 0), 0);
 
+  const show = (t: Tab) => tab === "all" || tab === t;
   return <>
-    {owed > 0 && <div className="note" style={{ marginTop: 20 }}>Balance to pay: <b>{rm(owed)}</b>{own ? ". Pay the 2nd instalment from your package below, or WhatsApp us." : ""}</div>}
-    <h3 style={{ marginTop: 28 }}>Upcoming sessions</h3>
+    {owed > 0 && tab !== "history" && <div className="note" style={{ marginTop: 20 }}>Balance to pay: <b>{rm(owed)}</b>{own ? ". Pay the 2nd instalment from your package below, or WhatsApp us." : ""}</div>}
+    {show("sessions") && <><h3 style={{ marginTop: 28 }}>Upcoming sessions</h3>
     {upcoming.length === 0 ? <p className="mute">No upcoming sessions.{own && <> <Link href="/book" style={{ color: "var(--lime)" }}>Book one</Link></>}</p> :
       <div className="grid">{upcoming.map((b) => {
         const o = os.find((x) => x.id === b.order_id);
@@ -44,9 +63,9 @@ export default async function StudentOverview({ userId, own, adminView = false }
           <p className="mute" style={{ margin: "4px 0 0" }}>{o ? label(o) : ""}<br />{b.slots!.location}{b.status === "held" ? " · awaiting payment" : ""}</p>
           {own && b.status === "booked" && <AccountActions kind="cancel" id={b.id} />}
         </div>;
-      })}</div>}
+      })}</div>}</>}
 
-    <h3 style={{ marginTop: 36 }}>{own ? "My packages" : "Packages"}</h3>
+    {show("packages") && <><h3 style={{ marginTop: 36 }}>{own ? "My packages" : "Packages"}</h3>
     {os.length === 0 ? <p className="mute">Nothing yet.</p> :
       <div className="grid">{os.map((o) => {
         const used = list.filter((b) => b.order_id === o.id).length;
@@ -64,14 +83,14 @@ export default async function StudentOverview({ userId, own, adminView = false }
             {o.status === "partly_paid" && <AccountActions kind="instalment" id={o.id} />}
           </div>}
         </div>;
-      })}</div>}
+      })}</div>}</>}
 
-    {past.length > 0 && <>
+    {show("history") && (past.length === 0 ? (tab === "history" ? <p className="mute" style={{ marginTop: 28 }}>No past sessions yet.</p> : null) : <>
       <h3 style={{ marginTop: 36 }}>Past sessions</h3>
       <div className="scroll"><table className="tbl"><tbody>{past.map((b) => {
         const o = os.find((x) => x.id === b.order_id);
         return <tr key={b.id}><td>{fmtDay(b.slots!.starts_at)}, {fmtTime(b.slots!.starts_at)}</td><td>{o ? label(o) : ""}</td><td>{b.slots!.location}</td><td>{b.status}</td></tr>;
       })}</tbody></table></div>
-    </>}
+    </>)}
   </>;
 }

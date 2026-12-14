@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "./globals.css";
-import { currentUser } from "@/lib/supabase/server";
+import { admin, currentUser } from "@/lib/supabase/server";
+import { roles } from "@/lib/roles";
+import AccountMenu from "@/components/AccountMenu";
 
 export const metadata: Metadata = {
   title: "Aero Tennis Academy",
@@ -14,6 +16,17 @@ export const viewport: Viewport = { themeColor: "#06170f", width: "device-width"
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser().catch(() => null);
+  let acct: { greeting: string; role: string; r: Awaited<ReturnType<typeof roles>> } | null = null;
+  if (user) {
+    const [r, { data: p }] = await Promise.all([roles(user.id), admin().from("profiles").select("full_name").eq("id", user.id).maybeSingle()]);
+    const first = (p?.full_name || user.email?.split("@")[0] || "there").trim().split(/\s+/)[0];
+    const coachName = r.coachId ? (await admin().from("coaches").select("name").eq("id", r.coachId).maybeSingle()).data?.name : null;
+    acct = {
+      r,
+      greeting: !r.owner && coachName ? `Hi ${coachName}` : `Hi ${first}`,
+      role: r.owner ? "Owner" : r.admin ? "Admin" : r.coachId ? "Coach" : "Student",
+    };
+  }
   return (
     <html lang="en">
       <head>
@@ -26,9 +39,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link className="logo" href="/"><img src="/logo.png" alt="Aero Tennis Academy" /></Link>
             <div className="links">
               <a href="/#services">Services</a><a href="/#coaches">Coaches</a><a href="/#programs">Programs</a>
-              <a href="/#locations">Locations</a>
-              {user ? <Link href="/portal">My account</Link> : <Link href="/login">Log in</Link>}
+              <a href="/#locations">Locations</a><Link href="/learn">Learn</Link>
             </div>
+            {acct ? <AccountMenu greeting={acct.greeting} role={acct.role} r={acct.r} /> : <Link className="btn alt login" href="/login">Log in</Link>}
             <Link className="btn" href="/book">Book now</Link>
           </div>
         </nav>
@@ -38,7 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <img src="/logo.png" alt="Aero Tennis Academy" />
             <span style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
               <a href="/#services">Services</a><a href="/#coaches">Coaches</a><a href="/#programs">Programs</a>
-              <a href="/#locations">Locations</a><Link href={user ? "/account" : "/login"}>{user ? "My account" : "Log in"}</Link>
+              <a href="/#locations">Locations</a><Link href="/learn">Learn</Link><Link href={user ? "/account" : "/login"}>{user ? "My account" : "Log in"}</Link>
             </span>
             <span>© {new Date().getFullYear()} Aero Tennis Academy</span>
           </div>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { catalog, COACH_PHOTOS, LOCATIONS, WHATSAPP, WHATSAPP_DISPLAY } from "@/lib/catalog";
+import { catalog, COACH_PHOTOS, GALLERY, LOCATIONS, WHATSAPP, WHATSAPP_DISPLAY } from "@/lib/catalog";
 import { rm } from "@/lib/pricing";
 
 export const revalidate = 300;
@@ -35,6 +35,10 @@ export default async function Home() {
           <CourtArt trialPrice={trial ? Number(trial.price) : undefined} />
         </div>
       </header>
+
+      <div className="marquee" aria-hidden="true"><div>
+        {[0, 1].map((k) => <span key={k}>{["Newcomers", "Beginner", "Upper Beginner", "Intermediate", "Advanced", "Kids", "Universiti Malaya", "PKNS Kelana Jaya", "Partner condos", "Correct technique"].map((w) => <em key={w}>{w}</em>)}</span>)}
+      </div></div>
 
       <section className="band" id="services"><div className="wrap">
         <div className="sec-head"><h2>What we do</h2><p className="mute">Two ways to train with Aero. Rates are per 1-hour session unless stated.</p></div>
@@ -85,6 +89,22 @@ export default async function Home() {
           <div><i>2</i><b>Schedule</b><span className="small">Pick a date, time and court.</span></div>
           <div><i>3</i><b>Package</b><span className="small">Single session, or 12 sessions with RM5 off each.</span></div>
           <div><i>4</i><b>Pay</b><span className="small">FPX or card through ToyyibPay. Track sessions in your account.</span></div>
+        </div>
+      </div></section>
+
+      <section className="band" id="gallery" style={{ paddingTop: 0 }}><div className="wrap">
+        <div className="sec-head"><h2>On court with Aero</h2><p className="mute">Real sessions, real progress.</p></div>
+        <div className="gallery">
+          {GALLERY.map((g, i) => <figure key={g.src} className={i === 0 ? "big" : ""}><img src={g.src} alt={g.alt} loading="lazy" /></figure>)}
+          {Array.from({ length: Math.max(0, 4 - GALLERY.length) }, (_, i) => <figure key={`ph${i}`} className="ph"><span>Group photos<br />coming soon</span></figure>)}
+        </div>
+      </div></section>
+
+      <section className="band" style={{ paddingTop: 0 }}><div className="wrap">
+        <div className="learn-teaser card">
+          <div><span className="tag">Aero Learn</span><h2 style={{ margin: "4px 0 8px" }}>Keep learning between sessions</h2>
+            <p className="mute" style={{ margin: 0 }}>Forehand, backhand, serve, footwork and match strategy. Short lessons and downloadable guides from our coaches.</p></div>
+          <Link className="btn" href="/learn">Open Learn</Link>
         </div>
       </div></section>
 

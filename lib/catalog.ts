@@ -31,6 +31,12 @@ export async function catalog() {
 /** Coach photos in /public/coaches. Add a coach id here to show their photo on the home page. */
 export const COACH_PHOTOS: Record<string, string> = { nabil: "/coaches/nabil.jpg", azizul: "/coaches/azizul.jpg" };
 
+/** Photos for the "On court" gallery on the home page (files in /public). Add group photos here. */
+export const GALLERY: { src: string; alt: string }[] = [
+  { src: "/coaches/nabil.jpg", alt: "Coach Nabil on court" },
+  { src: "/coaches/azizul.jpg", alt: "Coach Azizul on court" },
+];
+
 export const LOCATIONS = [
   { name: "Universiti Malaya", detail: "Courts on the UM campus, Kuala Lumpur." },
   { name: "PKNS Kelana Jaya", detail: "PKNS sports complex, Kelana Jaya, Petaling Jaya." },

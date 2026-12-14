@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Roles } from "@/lib/roles";
 
 type At = "owner" | "student" | "coach" | "admin";
-type AdminAt = "slots" | "followup" | "manual" | "students" | "promos";
+type AdminAt = "slots" | "followup" | "manual" | "students" | "promos" | "learn";
 
 /** Switch between the portals this login can open. */
 export default function PortalNav({ r, at, sub }: { r: Roles; at: At; sub?: AdminAt }) {
@@ -21,6 +21,7 @@ export default function PortalNav({ r, at, sub }: { r: Roles; at: At; sub?: Admi
       {item("m", sub === "manual", "/admin/manual", "Manual booking", true)}
       {item("st", sub === "students", "/admin/students", "Students", true)}
       {item("p", sub === "promos", "/admin/promos", "Promos", true)}
+      {item("l", sub === "learn", "/admin/learn", "Learn", true)}
     </div>}
   </>;
 }

@@ -164,3 +164,35 @@ export async function deletePromo(form: FormData) {
   await admin().from("promos").delete().eq("code", cleanCode(form.get("code")));
   revalidatePath("/admin/promos");
 }
+
+/** Admin: add or edit a Learn lesson. */
+export async function saveLesson(form: FormData) {
+  await guard();
+  const id = form.get("id");
+  const str = (k: string, max = 200) => String(form.get(k) || "").trim().slice(0, max) || null;
+  const title = str("title", 120);
+  if (!title) return;
+  const row = {
+    title, category: str("category", 40) ?? "Technique", level: str("level", 40), summary: str("summary", 300),
+    body: str("body", 20000), video_url: str("video_url", 400), members_only: form.get("members_only") === "on",
+    published: form.get("published") === "on", sort: Number(form.get("sort")) || 0,
+    ...(form.get("file_path") ? { file_path: str("file_path", 300), file_name: str("file_name", 120) } : {}),
+  };
+  const db = admin();
+  if (isUuid(id)) await db.from("lessons").update(row).eq("id", id);
+  else await db.from("lessons").insert(row);
+  revalidatePath("/admin/learn");
+  revalidatePath("/learn");
+}
+
+export async function deleteLesson(form: FormData) {
+  await guard();
+  const id = form.get("id");
+  if (!isUuid(id)) return;
+  const db = admin();
+  const { data } = await db.from("lessons").select("file_path").eq("id", id).maybeSingle();
+  if (data?.file_path) await db.storage.from("learn").remove([data.file_path]);
+  await db.from("lessons").delete().eq("id", id);
+  revalidatePath("/admin/learn");
+  revalidatePath("/learn");
+}

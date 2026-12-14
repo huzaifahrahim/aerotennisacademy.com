@@ -8,24 +8,40 @@ async function guard() {
   if (!user || !(await isAdmin(user.id))) throw new Error("Not allowed");
 }
 
-/** Adds one slot, or the same slot every week for several weeks. Times are Malaysia time. */
+/**
+ * Adds slots in Malaysia time. With an end time, the window is split into back-to-back
+ * slots of the chosen length (e.g. 7:00 to 10:00 at 60 min gives 7, 8 and 9 o'clock).
+ * Repeat weekly copies the whole day's set for several weeks.
+ */
 export async function addSlots(form: FormData) {
   await guard();
   const target = String(form.get("target") || "");
   const [kind, ref] = target.split(":");
   const date = String(form.get("date") || "");
   const time = String(form.get("time") || "");
+  const end = String(form.get("end") || "");
   const location = String(form.get("location") || "").trim().slice(0, 80);
   const duration = Math.max(30, Math.min(240, Number(form.get("duration")) || 60));
   const capacity = Math.max(1, Math.min(30, Number(form.get("capacity")) || 1));
   const weeks = Math.max(1, Math.min(12, Number(form.get("weeks")) || 1));
   if (!["private", "group"].includes(kind) || !ref || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time) || !location) return;
-  const first = new Date(`${date}T${time}:00+08:00`);
-  const rows = Array.from({ length: weeks }, (_, i) => ({
-    kind, coach_id: kind === "private" ? ref : null, class_id: kind === "group" ? ref : null,
-    starts_at: new Date(first.getTime() + i * 7 * 86400_000).toISOString(),
-    duration_min: duration, location, capacity: kind === "private" ? 1 : capacity,
-  }));
+  const first = new Date(`${date}T${time}:00+08:00`).getTime();
+  const step = duration * 60_000;
+  let count = 1;
+  if (/^\d{2}:\d{2}$/.test(end)) {
+    const last = new Date(`${date}T${end}:00+08:00`).getTime();
+    count = Math.max(1, Math.min(24, Math.floor((last - first) / step)));
+  }
+  const rows = [];
+  for (let w = 0; w < weeks; w++) {
+    for (let n = 0; n < count; n++) {
+      rows.push({
+        kind, coach_id: kind === "private" ? ref : null, class_id: kind === "group" ? ref : null,
+        starts_at: new Date(first + w * 7 * 86400_000 + n * step).toISOString(),
+        duration_min: duration, location, capacity: kind === "private" ? 1 : capacity,
+      });
+    }
+  }
   await admin().from("slots").insert(rows);
   revalidatePath("/admin");
 }

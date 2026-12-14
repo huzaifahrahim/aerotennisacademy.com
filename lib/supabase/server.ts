@@ -2,7 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
-const url = () => process.env.NEXT_PUBLIC_SUPABASE_URL!;
+// Accepts the project URL with or without a trailing /rest/v1 path
+export const supabaseUrl = () => (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim().replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
+const url = supabaseUrl;
 const anon = () => process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 /** Supabase client acting as the signed-in visitor (respects row level security). */

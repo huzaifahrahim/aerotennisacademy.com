@@ -29,7 +29,7 @@ export async function catalog() {
 }
 
 /** Coach photos in /public/coaches. Add a coach id here to show their photo on the home page. */
-export const COACH_PHOTOS: Record<string, string> = {};
+export const COACH_PHOTOS: Record<string, string> = { nabil: "/coaches/nabil.jpg", azizul: "/coaches/azizul.jpg" };
 
 export const LOCATIONS = [
   { name: "Universiti Malaya", detail: "Courts on the UM campus, Kuala Lumpur." },

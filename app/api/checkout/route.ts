@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { admin, currentUser } from "@/lib/supabase/server";
 import { expireHolds } from "@/lib/orders";
 import { players, privatePrice, quote, LEVELS } from "@/lib/pricing";
+import { findPromo, promoUsed } from "@/lib/promos";
 import { createBill } from "@/lib/toyyibpay";
 import { fail, isUuid } from "@/lib/http";
 import type { Selection, Coach, GroupClass } from "@/lib/types";
@@ -41,20 +42,16 @@ export async function POST(req: NextRequest) {
     if (slot.kind !== "group" || slot.class_id !== cls.id) return fail("That slot is not for this class.");
     const levels = cls.audience ? LEVELS[cls.audience] : [];
     if (levels.length && !levels.includes(s.level ?? "")) return fail("Please choose your level.");
+    if (slot.level && slot.level !== s.level) return fail(`That slot is for ${slot.level} only.`);
     per = Number(cls.price);
     title = cls.name;
     orderFields = { kind: "group", class_id: cls.id, level: levels.length ? s.level : null };
   }
   const isTrial = s.kind === "group" && s.classId === "trial";
-  const q = quote({ perSession: per, players: nPlayers, sessions: isTrial ? 1 : sessions, rackets, promo: s.promo, instalments });
-
-  // A promo code can be used once per account (paid orders, or a checkout started in the last 30 minutes)
-  if (q.promo) {
-    const recent = new Date(Date.now() - 30 * 60_000).toISOString();
-    const { data: used } = await db.from("orders").select("id").eq("user_id", user.id).not("promo_code", "is", null)
-      .or(`status.in.(paid,partly_paid),and(status.eq.pending,created_at.gt."${recent}")`).limit(1);
-    if (used?.length) return fail(`You have already used promo code ${q.promo}. It can be used once per account.`);
-  }
+  const promo = await findPromo(s.promo);
+  if (s.promo && !promo) return fail("That promo code is not valid.");
+  if (promo && (await promoUsed(user.id, promo.code))) return fail(`You have already used promo code ${promo.code}. It can be used once per account.`);
+  const q = quote({ perSession: per, players: nPlayers, sessions: isTrial ? 1 : sessions, rackets, promo, instalments });
 
   await db.from("profiles").upsert({ id: user.id, full_name: fullName, phone });
 

@@ -28,7 +28,7 @@ export default async function Students({ searchParams }: { searchParams: Promise
   return (
     <main className="band page"><div className="wrap">
       <h2>Students</h2>
-      <PortalNav r={r} at="students" />
+      <PortalNav r={r} at="admin" sub="students" />
       <form className="row" style={{ marginTop: 14 }}>
         <input className="in" name="q" defaultValue={q} placeholder="Search name, phone or email" style={{ maxWidth: 360 }} />
         <button className="btn alt">Search</button>

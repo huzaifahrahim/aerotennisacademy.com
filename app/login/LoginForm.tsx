@@ -7,8 +7,8 @@ type Mode = "login" | "signup" | "forgot";
 
 export default function LoginForm() {
   const params = useSearchParams();
-  const raw = params.get("next") || "/account";
-  const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/account";
+  const raw = params.get("next") || "/portal";
+  const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/portal";
   const [mode, setMode] = useState<Mode>(params.get("mode") === "signup" ? "signup" : "login");
   const [f, setF] = useState({ email: "", password: "", fullName: "", phone: "" });
   const [busy, setBusy] = useState(false);

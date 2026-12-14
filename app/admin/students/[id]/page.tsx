@@ -29,13 +29,13 @@ export default async function Student({ params }: { params: Promise<{ id: string
 
   return (
     <main className="band page"><div className="wrap">
-      <PortalNav r={r} at="students" />
+      <PortalNav r={r} at="admin" sub="students" />
       <p style={{ marginTop: 10 }}><Link className="linkbtn" href="/admin/students">← All students</Link></p>
       <h2>{p.full_name || "No name"}</h2>
       <p className="mute">{u?.user?.email} · {p.phone} {phone && <a href={`https://wa.me/${phone}`} style={{ color: "var(--lime)" }}>WhatsApp</a>}</p>
-      <p className="small">This is what the student sees in their account (view only).</p>
+      <p className="small">What this student sees in their account. You can also book sessions from their package for them.</p>
 
-      <StudentOverview userId={id} own={false} />
+      <StudentOverview userId={id} own={false} adminView />
 
       <div className="grid" style={{ marginTop: 36 }}>
         <form action={setRoles} className="card">
@@ -46,7 +46,7 @@ export default async function Student({ params }: { params: Promise<{ id: string
             <option value="">Not a coach</option>{coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <label className="row" style={{ marginTop: 14, gap: 8 }}>
-            <input type="checkbox" name="admin" defaultChecked={p.is_admin} disabled={id === user.id} /> Admin (open slots, see all students)
+            <input type="checkbox" name="admin" defaultChecked={p.is_admin || p.is_owner} disabled={!r.owner || id === user.id} /> Admin (open slots, follow up, promos){!r.owner && <span className="small"> · only the owner can change this</span>}
           </label>
           <button className="btn" style={{ marginTop: 16 }}>Save access</button>
         </form>

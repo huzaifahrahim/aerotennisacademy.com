@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Slot } from "@/lib/types";
 import { fmtDay, fmtDayKey, fmtTime } from "@/lib/format";
 
-export default function SlotPicker({ orderId, query }: { orderId: string; query: string }) {
+export default function SlotPicker({ orderId, query, endpoint = "/api/bookings", back = "/account" }: { orderId: string; query: string; endpoint?: string; back?: string }) {
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [sel, setSel] = useState<Slot | null>(null);
   const [err, setErr] = useState("");
@@ -13,10 +13,10 @@ export default function SlotPicker({ orderId, query }: { orderId: string; query:
   async function book() {
     if (!sel) return;
     setBusy(true); setErr("");
-    const res = await fetch("/api/bookings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId, slotId: sel.id }) });
+    const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId, slotId: sel.id }) });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { setErr(d.error || "Something went wrong."); setBusy(false); return; }
-    window.location.href = "/account";
+    window.location.href = back;
   }
 
   const days: Record<string, Slot[]> = {};
@@ -34,6 +34,6 @@ export default function SlotPicker({ orderId, query }: { orderId: string; query:
         </button>;
       })}</div>
     </div>)}
-    <div className="nav2"><a className="btn alt" href="/account">Back</a><button className="btn" type="button" disabled={!sel || busy} onClick={book}>{busy ? "Booking…" : "Confirm booking"}</button></div>
+    <div className="nav2"><a className="btn alt" href={back}>Back</a><button className="btn" type="button" disabled={!sel || busy} onClick={book}>{busy ? "Booking…" : "Confirm booking"}</button></div>
   </div>;
 }

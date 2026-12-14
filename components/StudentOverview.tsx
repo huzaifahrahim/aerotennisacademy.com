@@ -5,12 +5,13 @@ import { catalog } from "@/lib/catalog";
 import { rm, SESSION_TYPES } from "@/lib/pricing";
 import { fmtDay, fmtTime } from "@/lib/format";
 import AccountActions from "./AccountActions";
+import { balances } from "@/lib/money";
 
 type Order = { id: string; kind: string; coach_id: string | null; class_id: string | null; session_type: string | null; pax: number; level: string | null; sessions: number; status: string; instalments: number; total: number; promo_code: string | null };
 type B = { id: string; order_id: string; status: string; slots: { starts_at: string; location: string } | null };
 
 /** A student's sessions and packages. `own` shows the buttons a student uses on their own account. */
-export default async function StudentOverview({ userId, own }: { userId: string; own: boolean }) {
+export default async function StudentOverview({ userId, own, adminView = false }: { userId: string; own: boolean; adminView?: boolean }) {
   const db = admin();
   const { coaches, classes } = await catalog();
   const [{ data: orders }, { data: bookings }] = await Promise.all([
@@ -28,8 +29,12 @@ export default async function StudentOverview({ userId, own }: { userId: string;
       ? `${SESSION_TYPES.find((t) => t.id === o.session_type)?.name ?? "Private"}${o.session_type === "gp" ? ` (${o.pax})` : ""} with ${coaches.find((c) => c.id === o.coach_id)?.name ?? "coach"}`
       : `${classes.find((c) => c.id === o.class_id)?.name ?? "Group"}${o.level ? `, ${o.level}` : ""}`;
   const os = (orders ?? []) as Order[];
+  const bal = await balances(os.map((o) => o.id));
+  // Owed: 2nd instalments, plus unpaid orders that hold a session (not abandoned checkouts)
+  const owed = os.filter((o) => o.status === "partly_paid" || (o.status === "pending" && list.some((b) => b.order_id === o.id))).reduce((a, o) => a + (bal.get(o.id)?.due ?? 0), 0);
 
   return <>
+    {owed > 0 && <div className="note" style={{ marginTop: 20 }}>Balance to pay: <b>{rm(owed)}</b>{own ? ". Pay the 2nd instalment from your package below, or WhatsApp us." : ""}</div>}
     <h3 style={{ marginTop: 28 }}>Upcoming sessions</h3>
     {upcoming.length === 0 ? <p className="mute">No upcoming sessions.{own && <> <Link href="/book" style={{ color: "var(--lime)" }}>Book one</Link></>}</p> :
       <div className="grid">{upcoming.map((b) => {
@@ -52,7 +57,8 @@ export default async function StudentOverview({ userId, own }: { userId: string;
           <h3>{label(o)}</h3>
           <div className="between"><span className="small">Sessions used</span><b>{used} / {o.sessions}</b></div>
           <div className="meter"><i style={{ width: `${(used / o.sessions) * 100}%` }} /></div>
-          <p className="small">Total {rm(o.total)}{o.promo_code ? ` (promo ${o.promo_code})` : ""} · {o.status === "paid" ? "Paid" : o.status === "partly_paid" ? "1 of 2 instalments paid" : "Awaiting payment"}</p>
+          <p className="small">Total {rm(o.total)}{o.promo_code ? ` (promo ${o.promo_code})` : ""} · Paid {rm(bal.get(o.id)?.paid ?? 0)}{(bal.get(o.id)?.due ?? 0) > 0 ? <> · <b style={{ color: "var(--lime)" }}>Balance {rm(bal.get(o.id)!.due)}</b></> : ""}<br />{o.status === "paid" ? "Fully paid" : o.status === "partly_paid" ? "1 of 2 instalments paid" : "Awaiting payment"}</p>
+          {adminView && left > 0 && <div className="row"><Link className="btn alt" href={`/admin/students/${userId}/book/${o.id}`}>Book a session for them</Link></div>}
           {own && <div className="row">
             {left > 0 && used < allowed && <Link className="btn" href={`/account/book/${o.id}`}>Book next session</Link>}
             {o.status === "partly_paid" && <AccountActions kind="instalment" id={o.id} />}

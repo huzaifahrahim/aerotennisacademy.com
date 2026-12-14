@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import type { Coach, GroupClass, SessionType, Slot } from "@/lib/types";
-import { LEVELS, SESSION_TYPES, PROMOS, RACKET_PRICE, players, privatePrice, quote, rm } from "@/lib/pricing";
+import type { Promo } from "@/lib/pricing";
+import { LEVELS, SESSION_TYPES, RACKET_PRICE, players, privatePrice, quote, rm } from "@/lib/pricing";
 import { fmtDay, fmtDayKey, fmtTime } from "@/lib/format";
 
 type State = {
@@ -31,6 +32,15 @@ export default function BookingWizard(props: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<Promo | null>(null);
+  const [promoMsg, setPromoMsg] = useState("");
+  async function applyPromo() {
+    const code = promoInput.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!code) { setPromo(null); set({ promo: "" }); setPromoMsg(""); return; }
+    const d = await fetch(`/api/promo?code=${encodeURIComponent(code)}`).then((r) => r.json()).catch(() => ({ ok: false, error: "Could not check the code" }));
+    if (d.ok) { setPromo(d.promo); set({ promo: d.promo.code }); setPromoMsg(`Code applied: ${d.promo.percent}% off sessions`); }
+    else { setPromo(null); set({ promo: "" }); setPromoMsg(d.error || "Code not valid"); }
+  }
 
   // Restore a booking in progress after logging in
   useEffect(() => {
@@ -44,6 +54,11 @@ export default function BookingWizard(props: {
     setS((s) => ({ ...s, fullName: s.fullName || profile.full_name, phone: s.phone || profile.phone }));
   }, [profile.full_name, profile.phone]);
 
+  // Re-check a promo restored after logging in
+  useEffect(() => {
+    if (S.promo && !promo) { setPromoInput(S.promo); fetch(`/api/promo?code=${encodeURIComponent(S.promo)}`).then((r) => r.json()).then((d) => { if (d.ok) { setPromo(d.promo); setPromoMsg(`Code applied: ${d.promo.percent}% off sessions`); } }).catch(() => {}); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [S.promo]);
   const set = (patch: Partial<State>) => setS((s) => ({ ...s, ...patch }));
   const coach = coaches.find((c) => c.id === S.coachId) || null;
   const cls = classes.find((c) => c.id === S.classId) || null;
@@ -58,7 +73,7 @@ export default function BookingWizard(props: {
   const name = flow[S.step];
 
   // Load open slots when reaching the schedule step
-  const slotKey = S.mode === "private" ? `coach=${S.coachId}` : `class=${S.classId}`;
+  const slotKey = S.mode === "private" ? `coach=${S.coachId}` : `class=${S.classId}${S.level ? `&level=${encodeURIComponent(S.level)}` : ""}`;
   useEffect(() => {
     if (name !== "Schedule") return;
     setSlots(null);
@@ -67,7 +82,7 @@ export default function BookingWizard(props: {
 
   const perSession = S.mode === "private" ? (coach && S.sessionType ? privatePrice(coach, S.sessionType, S.pax) : 0) : cls ? Number(cls.price) : 0;
   const nPlayers = S.mode === "private" ? players(S.sessionType ?? undefined, S.pax) : 1;
-  const q = quote({ perSession, players: nPlayers, sessions: isTrial ? 1 : S.sessions ?? 1, rackets: S.rackets, promo: S.promo, instalments: S.instalments });
+  const q = quote({ perSession, players: nPlayers, sessions: isTrial ? 1 : S.sessions ?? 1, rackets: S.rackets, promo: S.promo && promo?.code === S.promo ? promo : null, instalments: S.instalments });
 
   const ready: Record<string, boolean> = {
     Type: !!S.mode, Session: !!S.sessionType, Coach: !!S.coachId, Class: !!S.classId, Level: !!S.level,
@@ -188,15 +203,15 @@ export default function BookingWizard(props: {
         {S.slot && <div><span>Location</span><span>{S.slot.location}</span></div>}
         <div><span>{isTrial || S.sessions === 1 ? "1 session" : "12 sessions"}</span><span>{rm(q.base)}</span></div>
         {q.rackets > 0 && <div><span>Racket rental × {S.rackets}</span><span>{rm(q.rackets)}</span></div>}
-        {q.discount > 0 && <div><span>Promo {q.promo} (10%)</span><span>-{rm(q.discount)}</span></div>}
+        {q.discount > 0 && <div><span>Promo {q.promo}{promo ? ` (${promo.percent}%)` : ""}</span><span>-{rm(q.discount)}</span></div>}
         <div><span>Total</span><span>{rm(q.total)}</span></div>
         {q.instalments === 2 && <div><span>Pay today (1 of 2)</span><span>{rm(q.first)}</span></div>}
       </div>
       <label className="f" htmlFor="promo">Promo code</label>
       <div className="promo">
         <input id="promo" placeholder="If you have one" value={promoInput} onChange={(e) => setPromoInput(e.target.value)} />
-        <button className="btn alt" type="button" onClick={() => set({ promo: promoInput.toUpperCase().replace(/[^A-Z0-9]/g, "") })}>Apply</button>
-        <span className="small">{S.promo ? (PROMOS[S.promo] ? "Code applied: 10% off sessions" : "Code not valid") : ""}</span>
+        <button className="btn alt" type="button" onClick={applyPromo}>Apply</button>
+        <span className="small">{promoMsg}</span>
       </div>
       {!loggedIn ? <div className="note" style={{ marginTop: 20 }}>
         <p style={{ margin: "0 0 12px" }}>Log in or create your account to pay. Your package and remaining sessions are kept in your account.</p>

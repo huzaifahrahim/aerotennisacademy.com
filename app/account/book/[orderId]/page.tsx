@@ -10,9 +10,9 @@ export default async function BookFromPackage({ params }: { params: Promise<{ or
   const user = await currentUser();
   if (!user) redirect(`/login?next=/account/book/${orderId}`);
   if (!isUuid(orderId)) notFound();
-  const { data: order } = await admin().from("orders").select("id, kind, coach_id, class_id").eq("id", orderId).eq("user_id", user.id).single();
+  const { data: order } = await admin().from("orders").select("id, kind, coach_id, class_id, level").eq("id", orderId).eq("user_id", user.id).single();
   if (!order) notFound();
-  const query = order.kind === "private" ? `coach=${order.coach_id}` : `class=${order.class_id}`;
+  const query = order.kind === "private" ? `coach=${order.coach_id}` : `class=${order.class_id}${order.level ? `&level=${encodeURIComponent(order.level)}` : ""}`;
   return (
     <main className="band page"><div className="wrap">
       <h2>Book your next session</h2>

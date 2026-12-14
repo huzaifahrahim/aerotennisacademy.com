@@ -1,11 +1,16 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { admin, currentUser, isAdmin } from "@/lib/supabase/server";
+import { admin, currentUser } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/http";
+import { roles } from "@/lib/roles";
+import { cleanCode, LEVELS } from "@/lib/pricing";
+import { recordManualPayment } from "@/lib/money";
 
 async function guard() {
   const user = await currentUser();
-  if (!user || !(await isAdmin(user.id))) throw new Error("Not allowed");
+  const r = user ? await roles(user.id) : null;
+  if (!user || !r?.admin) throw new Error("Not allowed");
+  return { user, r };
 }
 
 /**
@@ -21,6 +26,8 @@ export async function addSlots(form: FormData) {
   const time = String(form.get("time") || "");
   const end = String(form.get("end") || "");
   const groupCoach = String(form.get("groupCoach") || "");
+  const lvl = String(form.get("level") || "");
+  const level = [...LEVELS.adult, ...LEVELS.kids].includes(lvl) ? lvl : null;
   const location = String(form.get("location") || "").trim().slice(0, 80);
   let duration = Math.max(30, Math.min(240, Number(form.get("duration")) || 60));
   const capacity = Math.max(1, Math.min(30, Number(form.get("capacity")) || 1));
@@ -45,6 +52,7 @@ export async function addSlots(form: FormData) {
         kind, coach_id: kind === "private" ? ref : groupCoach || null, class_id: kind === "group" ? ref : null,
         starts_at: new Date(first + w * 7 * 86400_000 + n * step).toISOString(),
         duration_min: duration, location, capacity: kind === "private" ? 1 : capacity,
+        ...(kind === "group" && level ? { level } : {}),
       });
     }
   }
@@ -83,14 +91,14 @@ export async function setSlotCoach(form: FormData) {
 
 /** Owner/admin: give a login the admin portal and/or link it to a coach. */
 export async function setRoles(form: FormData) {
-  const user = await currentUser();
-  if (!user || !(await isAdmin(user.id))) throw new Error("Not allowed");
+  const { user, r } = await guard();
   const id = form.get("id");
   if (!isUuid(id)) return;
   const coach = String(form.get("coach") || "");
-  // You cannot remove your own admin access by accident
-  const makeAdmin = id === user.id ? true : form.get("admin") === "on";
-  await admin().from("profiles").update({ is_admin: makeAdmin, coach_id: coach || null }).eq("id", id);
+  const patch: Record<string, unknown> = { coach_id: coach || null };
+  // Only the owner gives or removes admin access, and never their own
+  if (r.owner && id !== user.id) patch.is_admin = form.get("admin") === "on";
+  await admin().from("profiles").update(patch).eq("id", id);
   revalidatePath(`/admin/students/${id}`);
   revalidatePath("/admin/students");
 }
@@ -103,4 +111,56 @@ export async function setPassword(form: FormData) {
   if (!isUuid(id) || password.length < 8) return;
   await admin().auth.admin.updateUserById(id, { password });
   revalidatePath(`/admin/students/${id}`);
+}
+
+/** Admin: record a cash or bank transfer payment for the next unpaid instalment. */
+export async function markOrderPaid(form: FormData) {
+  await guard();
+  const id = form.get("id");
+  const method = form.get("method") === "cash" ? "cash" : "transfer";
+  if (!isUuid(id)) return;
+  await recordManualPayment(id, method);
+  revalidatePath("/admin/followup");
+  revalidatePath("/owner");
+}
+
+/** Admin: cancel an unpaid order and free its seats. */
+export async function cancelOrder(form: FormData) {
+  await guard();
+  const id = form.get("id");
+  if (!isUuid(id)) return;
+  const db = admin();
+  const { data: order } = await db.from("orders").select("status").eq("id", id).single();
+  if (!order || order.status !== "pending") return;
+  const { data: bs } = await db.from("bookings").select("id").eq("order_id", id).neq("status", "cancelled");
+  for (const b of bs ?? []) await db.rpc("release_booking", { p_booking: b.id });
+  await db.from("orders").update({ status: "cancelled" }).eq("id", id);
+  revalidatePath("/admin/followup");
+}
+
+/** Admin: create or update a promo code. */
+export async function savePromo(form: FormData) {
+  await guard();
+  const code = cleanCode(form.get("code"));
+  const percent = Math.round(Number(form.get("percent")) * 100) / 100;
+  if (!code || !(percent > 0 && percent <= 100)) return;
+  const expires = String(form.get("expires") || "");
+  await admin().from("promos").upsert({
+    code, percent, active: true, note: String(form.get("note") || "").slice(0, 120) || null,
+    expires_on: /^\d{4}-\d{2}-\d{2}$/.test(expires) ? expires : null,
+  });
+  revalidatePath("/admin/promos");
+}
+
+export async function togglePromo(form: FormData) {
+  await guard();
+  const code = cleanCode(form.get("code"));
+  await admin().from("promos").update({ active: form.get("active") === "1" }).eq("code", code);
+  revalidatePath("/admin/promos");
+}
+
+export async function deletePromo(form: FormData) {
+  await guard();
+  await admin().from("promos").delete().eq("code", cleanCode(form.get("code")));
+  revalidatePath("/admin/promos");
 }

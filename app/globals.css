@@ -215,3 +215,9 @@ nav .login{padding:10px 16px}
 .learn-teaser>div{max-width:620px}
 .card,.btn{transition:transform .2s,box-shadow .2s,border-color .2s}
 .coach:hover{transform:translateY(-4px);border-color:#b4ef5f55}
+/* loading state */
+.skel{border-radius:18px;background:linear-gradient(90deg,#0d2a1a 25%,#143a24 50%,#0d2a1a 75%);background-size:200% 100%;animation:sk 1.2s ease-in-out infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.topbar-load{position:fixed;top:0;left:0;height:3px;width:100%;z-index:50;background:linear-gradient(90deg,transparent,var(--lime),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:tl 1s linear infinite}
+@keyframes tl{from{background-position:-50% 0}to{background-position:150% 0}}
+@media(prefers-reduced-motion:reduce){.skel,.topbar-load{animation:none}}

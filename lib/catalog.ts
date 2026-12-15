@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { admin } from "./supabase/server";
 import type { Coach, GroupClass } from "./types";
 
@@ -14,7 +15,7 @@ const FALLBACK_CLASSES: GroupClass[] = [
   { id: "trial", name: "Trial session", description: "1 hour, max 4 players, per person", price: 55, duration_min: 60, audience: null, limited: true, sort: 4 },
 ];
 
-export async function catalog() {
+export const catalog = cache(async function catalog() {
   try {
     const db = admin();
     const [c, g] = await Promise.all([
@@ -26,7 +27,7 @@ export async function catalog() {
   } catch {
     return { coaches: FALLBACK_COACHES, classes: FALLBACK_CLASSES };
   }
-}
+});
 
 /** Coach photos in /public/coaches. Add a coach id here to show their photo on the home page. */
 export const COACH_PHOTOS: Record<string, string> = { nabil: "/coaches/nabil.jpg", azizul: "/coaches/azizul.jpg" };

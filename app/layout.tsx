@@ -4,6 +4,7 @@ import "./globals.css";
 import { admin, currentUser } from "@/lib/supabase/server";
 import { roles } from "@/lib/roles";
 import AccountMenu from "@/components/AccountMenu";
+import { catalog } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Aero Tennis Academy",
@@ -21,7 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (user) {
     const [r, { data: p }] = await Promise.all([roles(user.id), admin().from("profiles").select("full_name").eq("id", user.id).maybeSingle()]);
     const first = (p?.full_name || user.email?.split("@")[0] || "there").trim().split(/\s+/)[0];
-    const coachName = r.coachId ? (await admin().from("coaches").select("name").eq("id", r.coachId).maybeSingle()).data?.name : null;
+    const coachName = r.coachId ? (await catalog()).coaches.find((c) => c.id === r.coachId)?.name : null;
     acct = {
       r,
       greeting: !r.owner && coachName ? `Hi ${coachName}` : `Hi ${first}`,
